@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+/* Drewary 디자인 토큰 — Tailwind 클래스로 사용: text-ink, bg-card, font-serif 등 */
+@theme {
+  --color-ink: #3b2a20; /* 제목·본문 진한 갈색 */
+  --color-ink-soft: #6b584b; /* 보조 문구 */
+  --color-dark: #333333; /* 기본 검은색 글씨 (오늘의 코멘트 본문, 친구의 일기 제목) */
+  --color-paper: #f4eee4; /* 한지 배경 기본색 */
+  --color-paper-strong: #faf8f4; /* 푸터 등 밝은 면 */
+  --color-card: #fffdf9; /* 카드 배경 */
+  --color-line: #ebe3d6; /* 테두리 */
+  --color-accent: #b4553a; /* 안내·오류 문구 */
+  --color-brown: #5b3e2e; /* 주요 버튼(일기 쓰기·챗봇), 오늘 날짜 표시 */
+  --color-brown-hover: #4a3225;
+  --color-slide: #efe5da; /* 슬라이드·달력 썸네일 배경 */
+  --color-dash: #e3d6c4; /* 달력 빈 칸 점선 */
+  --color-side: #fdfbf7; /* 오른쪽 메뉴 영역 */
+
+  /* 기본 폰트: 본문·안내 문구·버튼 등 (body 기본값) */
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo",
+    "Malgun Gothic", sans-serif;
+  /* 제목·워드마크 */
+  --font-serif: "Gowun Batang", Georgia, serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 버튼 눌림 효과: 누르는 동안 살짝 작아졌다가 돌아온다 (모든 버튼 공통)
+     - 링크인데 버튼처럼 생긴 것은 className에 press를 붙이면 같은 효과
+     - 효과를 빼고 싶은 버튼은 data-no-press
+     - transform만 쓰므로 Tailwind의 hover:scale-*, translate-* 와 겹쳐도 함께 적용된다
+     - @layer base 라서 버튼에 transition 클래스가 있으면 그 설정이 우선 (transform 포함) */
+  :where(button, [role="button"], .press):not(:disabled):not([data-no-press]) {
+    transition: transform 120ms ease-out;
+  }
+  :where(button, [role="button"], .press):not(:disabled):not([aria-disabled="true"]):not([data-no-press]):active {
+    transform: scale(0.96);
+  }
+
+  /* 움직임 줄이기 설정을 켠 사용자에게는 눌림 효과를 쓰지 않는다 */
+  @media (prefers-reduced-motion: reduce) {
+    :where(button, [role="button"], .press):active {
+      transform: none;
+    }
+  }
+}
+
+/*
+ * 사이트 공통 스크롤바 (2026-12-15 통일): 얇은 베이지색, 오른쪽 끝에 붙고 위아래는 여백(--scrollbar-gap, 기본 16px)을 둬서
+ * 둥근 모서리에 걸리지 않게 한다. 화살표(▲▼)도 없음.
+ * 쓰는 곳: .thin-scrollbar(오늘의 코멘트·친구 소식·일기 내용 칸·챗봇 대화·입력창), 팝업 전체(dialog.app-dialog)
+ * - 크롬·엣지·사파리: ::-webkit-scrollbar 방식 (표준 scrollbar-width/color를 쓰면 이 방식이 무시되므로 auto로 끈다)
+ * - 파이어폭스: 표준 방식(얇은 베이지). 위아래 여백은 지원하지 않아 끝까지 닿는다
+ * 여백을 바꾸려면 그 요소에 [--scrollbar-gap:8px] 처럼 지정
+ */
+.thin-scrollbar,
+dialog.app-dialog {
+  scrollbar-width: thin;
+  scrollbar-color: #d6c7b3 transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  .thin-scrollbar,
+  dialog.app-dialog {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+.thin-scrollbar::-webkit-scrollbar,
+dialog.app-dialog::-webkit-scrollbar {
+  width: 6px;
+}
+.thin-scrollbar::-webkit-scrollbar-track,
+dialog.app-dialog::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: var(--scrollbar-gap, 16px);
+}
+.thin-scrollbar::-webkit-scrollbar-thumb,
+dialog.app-dialog::-webkit-scrollbar-thumb {
+  background: #d6c7b3;
+  border-radius: 999px;
+}
+
+/* 알림창(<dialog>) 뒤 배경 */
+dialog.app-dialog::backdrop {
+  background: rgb(59 42 32 / 0.35);
+}
+
+/* 한지 텍스처 배경 (1024px 타일 반복) */
+.hanji-bg {
+  background-color: var(--color-paper);
+  background-image: url("/img/hanji-texture.png");
+  background-repeat: repeat;
+  background-size: 1024px 1024px;
+}
+
+/* 공책 줄 (일기 상세 본문). --line = 한 줄 높이. 글자 줄마다 아래에 가는 선이 맞춰 그어진다 */
+.ruled-lines {
+  --line: 40px;
+  line-height: var(--line);
+  min-height: calc(var(--line) * 4); /* 내용이 짧아도 4줄은 보이게, 길면 내용만큼 늘어남 */
+  background-image: linear-gradient(to bottom, transparent calc(var(--line) - 1px), var(--color-line) calc(var(--line) - 1px));
+  background-size: 100% var(--line);
+}
+@media (min-width: 640px) {
+  .ruled-lines {
+    --line: 46px;
+  }
+}
+
+/* 챗봇 CSS(App.css)의 `button, textarea { font: inherit; }`는 레이어 밖 규칙이라
+   Tailwind 글자 클래스(text-[15px], font-bold, font-serif 등)보다 우선해서 버튼·입력칸의 글자 설정을 덮어쓴다.
+   App.css는 그대로 두고, 여기서 그 규칙만 되돌려(revert-layer) Tailwind 설정이 적용되게 한다.
+   - 선택자를 `html button`으로 해서 App.css의 `button`보다 우선 (불러오는 순서와 상관없이)
+   - 챗봇의 클래스 규칙(.send-button 등)은 이보다 우선순위가 높아 챗봇 화면은 그대로 */
+html button,
+html textarea {
+  font: revert-layer;
+}
+
+/*
+ * 그림 로딩 효과 (components/FadeImage.jsx)
+ * - .img-loading: 그림을 받는 동안 왼쪽→오른쪽으로 은은하게 반짝이는 베이지 배경
+ * - .img-loaded: 다 받은 그림이 0.35초 동안 부드럽게 나타남
+ */
+@keyframes img-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes img-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.img-loading {
+  background-color: #efe5da;
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 253, 249, 0.75) 50%, transparent 70%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: img-shimmer 1.4s ease-in-out infinite;
+}
+.img-loaded {
+  animation: img-fade-in 0.35s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .img-loading,
+  .img-loaded {
+    animation: none;
+  }
+}

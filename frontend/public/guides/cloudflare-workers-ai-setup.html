@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f3ed" />
+    <title>Drewary 개인 Cloudflare 키 연결 안내</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+        color: #382e28;
+        background: #f7f3ed;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; line-height: 1.7; }
+      a { color: #815d45; text-underline-offset: 3px; }
+      code, pre { font-family: ui-monospace, Consolas, monospace; }
+      code { overflow-wrap: anywhere; }
+      .page { width: min(880px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0 72px; }
+      .eyebrow { margin: 0 0 8px; color: #8d705c; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+      h1, h2 { font-family: Georgia, "Noto Serif KR", serif; line-height: 1.35; }
+      h1 { margin: 0; font-size: clamp(28px, 5vw, 42px); }
+      h2 { margin: 0; font-size: 22px; }
+      .intro { max-width: 680px; margin: 14px 0 28px; color: #6c625b; }
+      .notice { margin: 24px 0 32px; padding: 16px 18px; border: 1px solid #e4d7c8; border-radius: 14px; background: #fffaf4; }
+      .notice strong { display: block; margin-bottom: 3px; }
+      .steps { display: grid; gap: 18px; }
+      .step { padding: 24px; border: 1px solid #e5ddd4; border-radius: 18px; background: #fffdfa; }
+      .step-heading { display: flex; align-items: center; gap: 12px; }
+      .number { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 50%; background: #eee4d8; font-weight: 800; }
+      .step p { margin: 14px 0; }
+      .step ul, .step ol { padding-left: 22px; }
+      .image-slot { display: grid; min-height: 0; margin: 18px 0 0; padding: 10px; place-items: center; overflow: hidden; border: 1px solid #e8e0d7; border-radius: 12px; background: #faf7f2; color: #897767; text-align: center; }
+      .image-slot img { display: block; width: 100%; max-width: 760px; max-height: 420px; height: auto; border-radius: 8px; object-fit: contain; }
+      .annotated-image { position: relative; width: min(100%, 760px); }
+      .annotated-image img { width: 100%; height: auto; }
+      .annotation { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .annotation rect { fill: none; stroke: #e3342f; stroke-width: 7; vector-effect: non-scaling-stroke; }
+      .image-slot span { padding: 20px; }
+      pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border-radius: 12px; background: #302a26; color: #fff8ef; font-size: 14px; line-height: 1.65; }
+      .warning { margin-top: 16px; padding: 14px 16px; border-left: 3px solid #a65d4d; background: #fff4f1; color: #633b32; }
+      .links { margin-top: 24px; padding: 20px 24px; border-radius: 16px; background: #eee9e1; }
+      .links h2 { font-size: 18px; }
+      .links ul { margin-bottom: 0; padding-left: 20px; }
+      @media (max-width: 600px) {
+        .page { padding-top: 30px; }
+        .step { padding: 19px; }
+        .image-slot img { max-height: 300px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <p class="eyebrow">DREWARY · DEVELOPER SETUP</p>
+      <h1>내 Cloudflare 키 연결하기</h1>
+      <p class="intro">
+        Cloudflare 계정의 Account ID와 Workers AI API Token을 준비한 뒤 Drewary 온보딩 화면이나 계정 설정에서 등록하세요.
+        등록한 키는 내 그림 생성 요청에 사용됩니다.
+      </p>
+
+      <aside class="notice">
+        <strong>API Token은 비밀번호처럼 다뤄 주세요.</strong>
+        토큰은 생성 직후에만 볼 수 있으니 안전하게 복사해 Drewary의 Cloudflare 연결 칸에 입력하세요. 다른 사람과 공유하지 마세요.
+      </aside>
+
+      <div class="steps">
+        <section class="step" aria-labelledby="step-1">
+          <div class="step-heading"><span class="number">1</span><h2 id="step-1">Cloudflare 계정 만들기</h2></div>
+          <p><a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noreferrer">Cloudflare 가입 페이지</a>에서 계정을 만들고 대시보드에 로그인합니다. Workers AI를 사용하려면 계정의 Workers AI 사용 및 결제 설정도 확인하세요.</p>
+          <!-- 이 단계 화면 캡처를 넣으려면 아래 figure를 img로 교체하세요. -->
+          <figure class="image-slot" data-image-slot="cloudflare-signup"><img src="./images/1.png" alt="회원가입"></figure>
+        </section>
+
+        <section class="step" aria-labelledby="step-2">
+          <div class="step-heading"><span class="number">2</span><h2 id="step-2">Account ID 복사하기</h2></div>
+          <ol>
+            <li><strong>Build → AI → Workers AI → REST API</strong>에서 Account ID를 복사합니다.</li>
+          </ol>
+          <p>계정 메뉴의 검색에서 <code>Copy account ID</code>를 찾아 복사해도 됩니다.</p>
+          <figure class="image-slot" data-image-slot="account-id">
+            <div class="annotated-image">
+              <img src="./images/2.png" alt="Workers AI REST API 화면의 Account ID" />
+              <svg class="annotation" viewBox="0 0 1416 800" preserveAspectRatio="none" aria-hidden="true">
+                <rect x="400" y="630" width="350" height="47" rx="10" />
+              </svg>
+            </div>
+          </figure>
+        </section>
+
+        <section class="step" aria-labelledby="step-3">
+          <div class="step-heading"><span class="number">3</span><h2 id="step-3">Workers AI API Token 만들기</h2></div>
+          <ol>
+            <li>좌측 메뉴에서 <strong>Build → AI → Workers AI → REST API</strong>로 이동합니다.</li>
+            <li><strong>Create Token</strong>을 누르고 <strong>Start from scratch</strong>를 선택합니다.</li>
+            <li>계정 범위의 권한에서 <strong>Workers AI - Read</strong>를 선택합니다. 이 프로젝트는 모델 실행 API만 호출하므로 필요한 최소 권한으로 안내합니다.</li>
+            <li>토큰을 생성한 뒤 표시되는 값을 안전한 곳에 복사합니다. 토큰 값은 생성 직후에만 확인할 수 있습니다.</li>
+          </ol>
+          <p>Cloudflare 메뉴 이름이나 위치가 바뀌었다면 공식 <a href="https://developers.cloudflare.com/fundamentals/api/get-started/create-token/" target="_blank" rel="noreferrer">API Token 생성 안내</a>를 참고하세요.</p>
+          <figure class="image-slot" data-image-slot="api-token-permissions"><img src="./images/4.png" alt="Workers AI API Token 권한 선택 화면" /></figure>
+        </section>
+
+        <section class="step" aria-labelledby="step-4">
+          <div class="step-heading"><span class="number">4</span><h2 id="step-4">Drewary에 키 등록하기</h2></div>
+          <ol>
+            <li>Drewary 온보딩의 <strong>내 Cloudflare 계정 연결</strong> 칸으로 돌아옵니다.</li>
+            <li>복사한 Account ID와 API Token을 입력하고 <strong>내 키 저장</strong>을 누릅니다.</li>
+            <li>나중에 바꾸거나 연결을 끊으려면 <strong>마이페이지 → 계정 설정</strong>에서 관리할 수 있습니다.</li>
+          </ol>
+          <div class="warning"><strong>보안:</strong> Drewary는 등록된 토큰을 다시 화면에 표시하지 않습니다. 새 토큰으로 교체할 때는 Cloudflare에서 새로 발급한 값을 입력하세요.</div>
+          <figure class="image-slot" data-image-slot="token-created"><img src="./images/5.png" alt="Cloudflare API Token 생성 완료 화면. 토큰 값과 인증 명령은 가려져 있습니다." /></figure>
+        </section>
+
+        <section class="step" aria-labelledby="step-5">
+          <div class="step-heading"><span class="number">5</span><h2 id="step-5">연결 확인하기</h2></div>
+          <p>온보딩 또는 계정 설정에서 연결 상태가 표시되면 완료입니다. 이후 일기 그림 생성에 등록한 개인 키가 사용됩니다.</p>
+        </section>
+      </div>
+
+      <nav class="links" aria-label="Cloudflare 참고 문서">
+        <h2>공식 문서</h2>
+        <ul>
+          <li><a href="https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/" target="_blank" rel="noreferrer">Account ID 찾기</a></li>
+          <li><a href="https://developers.cloudflare.com/fundamentals/api/get-started/create-token/" target="_blank" rel="noreferrer">API Token 만들기</a></li>
+          <li><a href="https://developers.cloudflare.com/workers-ai/api-reference/" target="_blank" rel="noreferrer">Workers AI REST API</a></li>
+        </ul>
+      </nav>
+    </main>
+  </body>
+</html>
