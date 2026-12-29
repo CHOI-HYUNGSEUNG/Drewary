@@ -1,7 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDateRange, getWeekOfMonth } from '../../utils/date.js';
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../icons.jsx';
+import { downloadImage } from '../../utils/downloadImage.js';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImageIcon } from '../icons.jsx';
+import { useAlert } from '../AlertDialog.jsx';
 import FadeImage from '../FadeImage.jsx';
+import { requestImageRefresh } from '../../utils/imageRefresh.js';
 
 /**
  * 한주 만화 팝업 (메인 "한주 만화" 슬라이드를 누르면 열림)
@@ -13,6 +16,9 @@ import FadeImage from '../FadeImage.jsx';
  */
 export default function ComicModal({ comics, index, onIndexChange, onClose, onVisibilityChange, onDelete, onRegenerate }) {
   const dialogRef = useRef(null);
+  const showAlert = useAlert();
+  const [savingImage, setSavingImage] = useState(false);
+  const [changingVisibility, setChangingVisibility] = useState(false);
   const open = index !== null && Boolean(comics[index]);
   const comic = open ? comics[index] : null;
 
@@ -25,6 +31,30 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
 
   const canPrev = open && index > 0;
   const canNext = open && index < comics.length - 1;
+
+  async function saveImage() {
+    if (!comic?.imageUrl || savingImage) return;
+    setSavingImage(true);
+    try {
+      await downloadImage(comic.imageUrl, `drawry-weekly-${comic.startDate}`);
+      showAlert({ title: '그림 저장 완료!', message: '그림 다운로드를 시작했어요. 기기의 다운로드 목록을 확인해 주세요.' });
+    } catch {
+      requestImageRefresh(); // 주소가 만료됐으면 새로 받아서, 다시 누르면 저장되게
+      showAlert({ title: '그림을 저장하지 못했어요', message: '그림을 불러올 수 없어요. 잠시 후 다시 시도해 주세요.' });
+    } finally {
+      setSavingImage(false);
+    }
+  }
+
+  async function toggleVisibility() {
+    if (changingVisibility) return;
+    setChangingVisibility(true);
+    try {
+      await onVisibilityChange(comic, !comic.visibility);
+    } finally {
+      setChangingVisibility(false);
+    }
+  }
 
   return (
     <dialog
@@ -63,6 +93,25 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
               <CloseIcon className="h-6 w-6" />
             </button>
           </div>
+
+          {onVisibilityChange && (
+            <div className="mt-2 flex justify-end">
+              <div className="flex items-center gap-2.5 text-[14px] text-ink-soft">
+                <span id="comic-visibility-label">친구에게 공개</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={comic.visibility}
+                  aria-labelledby="comic-visibility-label"
+                  disabled={changingVisibility}
+                  onClick={toggleVisibility}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60 ${comic.visibility ? 'bg-brown' : 'bg-dash'}`}
+                >
+                  <span aria-hidden="true" className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow-[0_1px_3px_rgba(59,42,32,0.25)] transition-transform ${comic.visibility ? 'translate-x-5' : 'translate-x-0'}`} />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 만화 그림 + 이전·다음 주 */}
           {/* 생성된 2×2 한주만화 전체가 잘리지 않도록 정사각형으로 표시한다. */}
@@ -109,13 +158,15 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
                   다시 그리기
                 </button>
               )}
-              {onVisibilityChange && (
+              {onVisibilityChange && comic.imageUrl && (
                 <button
                   type="button"
-                  onClick={() => onVisibilityChange(comic, !comic.visibility)}
-                  className="rounded-full border border-line bg-white px-4 py-2 text-sm text-ink transition hover:bg-slide"
+                  onClick={saveImage}
+                  disabled={savingImage}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-sm text-ink transition hover:bg-slide disabled:opacity-60"
                 >
-                  {comic.visibility ? '친구 공개 중 · 비공개로 변경' : '비공개 · 친구에게 공개'}
+                  <ImageIcon className="h-4 w-4" />
+                  {savingImage ? '저장 중…' : '그림 저장하기'}
                 </button>
               )}
               {onDelete && (
@@ -143,11 +194,12 @@ function NavButton({ side, label, disabled, onClick }) {
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`absolute top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-[0_2px_8px_rgba(59,42,32,0.12)] transition hover:bg-paper-strong focus-visible:outline-2 focus-visible:outline-brown disabled:cursor-default disabled:text-ink-soft/40 disabled:hover:bg-white ${
-        side === 'left' ? 'left-4' : 'right-4'
+      // 1024px 미만: 메인 슬라이드 화살표와 같게 작게(36px)·반투명 흰색·가장자리에서 8px. 1024px 이상은 48px 흰색, 가장자리에서 16px
+      className={`absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink max-lg:bg-white/70 shadow-[0_2px_8px_rgba(59,42,32,0.12)] transition hover:bg-paper-strong focus-visible:outline-2 focus-visible:outline-brown disabled:cursor-default disabled:text-ink-soft/40 disabled:hover:bg-white lg:h-12 lg:w-12 ${
+        side === 'left' ? 'left-2 lg:left-4' : 'right-2 lg:right-4'
       }`}
     >
-      <Icon className="h-5 w-5" strokeWidth={2.2} />
+      <Icon className="h-4 w-4 lg:h-5 lg:w-5" strokeWidth={2.2} />
     </button>
   );
 }

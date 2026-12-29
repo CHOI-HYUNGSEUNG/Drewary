@@ -5,11 +5,12 @@ import ComicModal from '../comic/ComicModal.jsx';
 import WeeklyComicCreateModal from '../comic/WeeklyComicCreateModal.jsx';
 import Slider from './Slider.jsx';
 import FadeImage from '../FadeImage.jsx';
+import { mergeImageUrls, useImageRefresh } from '../../utils/imageRefresh.js';
 
 /**
  * 한주 만화 슬라이드 (최신 주가 첫 번째). 만화를 누르면 한주 만화 팝업이 열린다
  * 만화가 없으면 상자 안에 드로리 + 안내 + [한주만화 그리기] 버튼 (위쪽 제목 줄 버튼은 메인에서 숨김)
- * - diaryCount: 이번 주 그릴 수 있는 일기 수 (0이면 버튼 비활성)
+ * - diaryCount: 이번 주 저장 완료 일기 수
  * - onCreateRequest: [한주만화 그리기]를 눌렀을 때
  * - onCountChange: 만화 개수를 불러오면 알려 줌 (메인 제목 줄 버튼 표시 여부)
  */
@@ -45,6 +46,12 @@ export default function ComicSlider({
     loadComics();
   }, [loadComics]);
 
+  // 그림 주소가 만료되면 보던 만화는 그대로 두고 주소만 새로 받는다
+  useImageRefresh(async () => {
+    const fresh = await listWeeklyComics();
+    setComics((items) => mergeImageUrls(items, fresh));
+  });
+
   useEffect(() => {
     const refreshAfterDelete = () => loadComics();
     window.addEventListener('drawry:weekly-comics-changed', refreshAfterDelete);
@@ -66,7 +73,6 @@ export default function ComicSlider({
         canNext={index < comics.length - 1}
         onPrev={() => setIndex((i) => Math.max(0, i - 1))}
         onNext={() => setIndex((i) => Math.min(comics.length - 1, i + 1))}
-        onSelect={setIndex}
         renderItem={(comic, isCurrent) => (
           <button
             type="button"
@@ -105,14 +111,12 @@ export default function ComicSlider({
               <img src="/img/drori/joy.svg" alt="" className="mb-1 h-20 w-20 object-contain" draggable={false} />
               <p className="text-[16px] text-ink">아직 한주 만화가 없어요</p>
               <p className="text-[14px] text-ink-soft">
-                {diaryCount > 0
-                  ? `${diaryCount}개의 일기가 쌓였어요! 한 주를 만화로 그려 보세요.`
-                  : '일기를 쓰면 한 주의 일기를 모아 만화로 그릴 수 있어요.'}
+                {`이번 주에 하루 일기 ${diaryCount}개가 쌓였어요!`}
+                {diaryCount < 2 && ' 일기가 2개 이상인 지난 주도 선택할 수 있어요.'}
               </p>
               <button
                 type="button"
                 onClick={onCreateRequest}
-                disabled={diaryCount === 0}
                 className="mt-3 rounded-full bg-brown px-5 py-2.5 text-[14px] font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
               >
                 한주만화 그리기

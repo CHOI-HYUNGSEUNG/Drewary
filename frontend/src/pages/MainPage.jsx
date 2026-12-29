@@ -32,29 +32,17 @@ export default function MainPage() {
   const selectedDate = useSelector((state) => state.diary.selectedDate);
   const [comicCreateOpen, setComicCreateOpen] = useState(false);
   const [comicCount, setComicCount] = useState(0); // 내 한주 만화 개수 (불러오기 전에는 0)
-  // 달력에서 일기 있는 날을 누르면 나의 일기 슬라이드에 그 일기의 글을 띄운다
-  const [diaryTextOpen, setDiaryTextOpen] = useState(false);
-  const openDiaryText = (diary) => {
-    dispatch(selectDiary(diary.id));
-    setDiaryTextOpen(true);
-  };
-  const diaryWeeks = useMemo(() => {
-    const weeks = new Map();
-    for (const diary of diaries) {
-      const monday = startOfWeek(diary.date);
-      const week = weeks.get(monday) || { count: 0, latestDate: diary.date };
-      week.count += 1;
-      if (diary.date > week.latestDate) week.latestDate = diary.date;
-      weeks.set(monday, week);
-    }
-    return [...weeks.entries()].sort(([a], [b]) => b.localeCompare(a));
-  }, [diaries]);
-  const selectedWeek = selectedDate ? diaryWeeks.find(([monday]) => monday === startOfWeek(selectedDate))?.[1] : null;
-  const latestWeek = diaryWeeks[0]?.[1] ?? null;
-  const comicDiaryCount = selectedWeek?.count ?? latestWeek?.count ?? 0;
-  const comicInitialDate = selectedWeek?.count ? selectedDate : latestWeek?.latestDate ?? selectedDate;
+  // 달력에서 일기 있는 날을 누르면 나의 일기 슬라이드가 그 일기로 이동한다 (그림·글 일기 모두 표지만, 누르면 상세)
+  const openDiary = (diary) => dispatch(selectDiary(diary.id));
+  const comicInitialDate = todayKey();
+  const currentMonday = startOfWeek(comicInitialDate);
+  const comicDiaryCount = useMemo(() => {
+    return diaries.filter((diary) =>
+      diary.status === 'completed' && startOfWeek(diary.date) === currentMonday,
+    ).length;
+  }, [diaries, currentMonday]);
 
-  // 일기 쓰기 (미래 날짜·이미 쓴 날·그림 생성 횟수 확인 후 이동)
+  // 일기 쓰기 (미래 날짜·이미 쓴 날 확인 후 이동)
   const { write: handleWrite, checking: checkingQuota } = useWriteDiary(diaries);
 
   return (
@@ -86,8 +74,6 @@ export default function MainPage() {
           <DiarySlider
             onWrite={handleWrite}
             className="aspect-square"
-            textOpen={diaryTextOpen}
-            onTextClose={() => setDiaryTextOpen(false)}
           />
         </section>
 
@@ -95,15 +81,16 @@ export default function MainPage() {
         <div className="flex flex-col gap-7 xl:gap-5">
           {/* xl: 달력이 남는 높이를 채워 → 오늘의 코멘트 아래 끝 = 왼쪽 정사각형 그림 아래 끝 */}
           <section aria-label="달력" className="xl:flex-1">
-            <DiaryCalendar onWrite={handleWrite} onDiaryOpen={openDiaryText} headingId="calendar-title" />
+            <DiaryCalendar onWrite={handleWrite} onDiaryOpen={openDiary} headingId="calendar-title" />
           </section>
           <TodayComment />
         </div>
 
         {/* 한주 만화 */}
         <section aria-labelledby="comic-title" className="flex flex-col">
-          <div className="mb-5 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 id="comic-title" className={sectionTitle}>
+          {/* xl(2열)에서는 제목 줄을 한 줄·48px로 고정 → 옆의 "이달의 감정" 제목 줄과 높이가 같다 (긴 안내 문구는 말줄임) */}
+          <div className="mb-5 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 xl:h-12 xl:flex-nowrap">
+            <h2 id="comic-title" className={`shrink-0 ${sectionTitle}`}>
               한주 만화
             </h2>
             {/* 만화가 하나라도 있을 때만 제목 옆에 버튼·안내 (없으면 상자 안에 같은 버튼이 있음) */}
@@ -112,22 +99,22 @@ export default function MainPage() {
             <button
               type="button"
               onClick={() => setComicCreateOpen(true)}
-              disabled={comicDiaryCount === 0}
-              className="rounded-full bg-brown sm:ml-2 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
+              className="shrink-0 whitespace-nowrap rounded-full bg-brown sm:ml-2 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
             >
               한주만화 그리기
             </button>
-            <p className="text-sm text-ink-soft">
-              {comicDiaryCount > 0
-                ? `${comicDiaryCount}개의 일기가 쌓였어요! 한주만화를 그려보세요!`
-                : '일기를 쓰면 한주만화를 그릴 수 있어요.'}
+            <p
+              className="text-sm text-ink-soft xl:min-w-0 xl:truncate"
+              title={`이번 주에 하루 일기 ${comicDiaryCount}개가 쌓였어요!${comicDiaryCount < 2 ? ' 한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!' : ''}`}
+            >
+              {`이번 주에 하루 일기 ${comicDiaryCount}개가 쌓였어요!`}
             </p>
             </>
             )}
             <button
               type="button"
               onClick={() => navigate('/mypage?tab=comics')}
-              className="ml-auto rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
+              className="ml-auto shrink-0 whitespace-nowrap rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
             >
               전체 보기
             </button>

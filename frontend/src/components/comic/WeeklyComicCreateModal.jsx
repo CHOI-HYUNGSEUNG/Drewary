@@ -5,6 +5,7 @@ import {
   createWeeklyComic,
   getWeeklyComicJob,
   getWeeklyComicWeek,
+  listWeeklyComics,
   saveWeeklyComic,
 } from '../../api/weeklyComicApi.js';
 import { addDays, addMonths, formatDateRange, getCalendarDays, startOfWeek, todayKey, toMonthKey, WEEKDAYS, weekendTextClass } from '../../utils/date.js';
@@ -15,8 +16,8 @@ const STAGES = {
   queued: '생성을 준비하고 있어요…',
   composing: '그림 구성을 준비하고 있어요…',
   generating: '이번 주의 이야기를 그림으로 그리고 있어요…',
-  validating: '그림을 확인하고 있어요…',
-  retrying: '그림을 다듬어 다시 그리고 있어요…',
+  validating: '만화를 마무리하고 있어요…',
+  retrying: '그림을 그리고 있어요…',
   completed: '완성했어요!',
 };
 
@@ -30,6 +31,9 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
   const [month, setMonth] = useState(toMonthKey(initialDate || todayKey()));
   const [selectedDate, setSelectedDate] = useState('');
   const [diaries, setDiaries] = useState([]);
+  const [savedWeeks, setSavedWeeks] = useState(null);
+  const [savedWeeksError, setSavedWeeksError] = useState('');
+  const [savedWeeksRetry, setSavedWeeksRetry] = useState(0);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [sourceDiaries, setSourceDiaries] = useState([]);
@@ -77,6 +81,17 @@ const weekCounts = useMemo(() => {
   useEffect(() => () => {
     requestVersion.current += 1;
   }, []);
+
+  useEffect(() => {
+    if (!open || analyzeImmediately) return undefined;
+    let active = true;
+    setSavedWeeks(null);
+    setSavedWeeksError('');
+    listWeeklyComics()
+      .then((items) => active && setSavedWeeks(new Set(items.map((comic) => comic.startDate))))
+      .catch(() => active && setSavedWeeksError('저장된 한주만화를 확인하지 못했어요. 다시 시도해 주세요.'));
+    return () => { active = false; };
+  }, [open, analyzeImmediately, savedWeeksRetry]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -153,6 +168,13 @@ const weekCounts = useMemo(() => {
     const version = ++requestVersion.current;
     try {
       const week = await getWeeklyComicWeek(date);
+      if (requestVersion.current !== version) return false;
+      if (week.comic && !analyzeImmediately) {
+        setSavedWeeks((previous) => new Set([...(previous || []), week.startDate]));
+        setSelectedDate('');
+        setError('이미 한주만화가 있는 주예요. 다른 주를 선택해 주세요.');
+        return true;
+      }
       if (requestVersion.current !== version || !week.job || !['queued', 'processing', 'partial', 'failed', 'completed'].includes(week.job.status)) return false;
       let current = await getWeeklyComicJob(week.job.id);
       if (requestVersion.current !== version) return;
@@ -207,7 +229,7 @@ const weekCounts = useMemo(() => {
   }
 
   async function analyze() {
-    if (!selectedDate || selectedCount < 1 || analyzing) return;
+    if (!selectedDate || selectedCount < 2 || analyzing || (!analyzeImmediately && (!savedWeeks || savedWeeks.has(selectedMonday)))) return;
     setAnalyzing(true);
     const version = ++requestVersion.current;
     setError('');
@@ -227,7 +249,7 @@ const weekCounts = useMemo(() => {
   }
 
   async function generate() {
-    if (!analysis || !themeId || generating) return;
+    if (!analysis || !themeId || generating || analyzedDiaryCount < 2) return;
     const version = ++requestVersion.current;
     setGenerating(true);
     setError('');
@@ -325,6 +347,7 @@ const weekCounts = useMemo(() => {
               {days.map(({ key, day, inMonth }) => {
                 const monday = startOfWeek(key);
                 const count = weekCounts.get(monday) || 0;
+                const alreadySaved = savedWeeks?.has(monday) ?? false;
                 const selected = selectedDate === key;
                 const inSelectedWeek = selectedMonday && monday === selectedMonday;
                 const diary = diaryByDate.get(key);
@@ -332,9 +355,9 @@ const weekCounts = useMemo(() => {
                   <button
                     key={key}
                     type="button"
-                    disabled={!count || key > todayKey()}
+                    disabled={count < 2 || key > todayKey() || !savedWeeks || alreadySaved}
                     onClick={() => { setSelectedDate(key); setError(''); restoreWeek(key); }}
-                    aria-label={`${key}, 해당 주 일기 ${count}개`}
+                    aria-label={`${key}, 해당 주 저장 완료 일기 ${count}개${alreadySaved ? ', 한주만화 있음' : count < 2 ? ', 선택 불가' : ''}`}
                     aria-pressed={selected}
                     className={`relative flex min-h-[76px] flex-col items-center justify-start gap-1 border-y border-transparent py-1 text-sm transition disabled:cursor-default disabled:opacity-35 ${inSelectedWeek ? 'border-y-[#f0c7b4] bg-[#fbede5]' : ''} ${selected ? 'z-[1] rounded-lg bg-[#a95e3d] text-white shadow-sm disabled:opacity-100' : 'hover:bg-slide'} ${!inMonth ? 'opacity-55' : ''}`}
                   >
@@ -361,13 +384,16 @@ const weekCounts = useMemo(() => {
               })}
             </div>
             {calendarLoading && <p className="mt-3 text-center text-sm text-ink-soft">일기 달력을 불러오는 중…</p>}
+            {savedWeeksError && <p role="alert" className="mt-3 text-sm text-red-800">{savedWeeksError} <button type="button" onClick={() => setSavedWeeksRetry((value) => value + 1)} className="underline">다시 시도</button></p>}
             {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error} {analyzeImmediately && <button type="button" onClick={() => setAnalysisRetry((value) => value + 1)} className="ml-2 underline">다시 분석</button>}</p>}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6f0e8] px-4 py-3">
-              <p className="text-sm text-ink-soft">{selectedCount ? `${formatDateRange(selectedMonday, selectedSunday)} · 일기 ${selectedCount}개` : '일기가 있는 주간을 선택해 주세요.'}</p>
-              <button type="button" onClick={analyze} disabled={!selectedCount || analyzing || calendarLoading} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">
+              <p className="text-sm text-ink-soft">{selectedCount >= 2 ? `${formatDateRange(selectedMonday, selectedSunday)} · 일기 ${selectedCount}개` : '일기가 2개 이상인 주를 선택해 주세요.'}</p> 
+              
+              <button type="button" onClick={analyze} disabled={selectedCount < 2 || analyzing || calendarLoading} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">
                 {analyzing ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-white" />이번 주 이야기를 정리하고 있어요…</span> : '다음'}
               </button>
             </div>
+            <p className="mt-3 text-xs text-ink-soft color-[#8a8a8a]">*이미 그림이 생성된 한주만화는 다시 그리기 기능을 이용해주세요*</p>
           </>
         )}
 
@@ -412,7 +438,7 @@ const weekCounts = useMemo(() => {
             {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
             <div className="mt-6 flex justify-between gap-3">
               <button type="button" onClick={() => { setStep('calendar'); setError(''); }} className="rounded-full border border-line bg-white px-5 py-2.5 text-sm">이전</button>
-              <button type="button" onClick={() => generate()} disabled={!themeId || themesLoading || generating} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">생성하기</button>
+              <button type="button" onClick={() => generate()} disabled={!themeId || themesLoading || generating || analyzedDiaryCount < 2} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">생성하기</button>
             </div>
           </>
         )}
@@ -422,7 +448,7 @@ const weekCounts = useMemo(() => {
             {['failed', 'partial'].includes(job?.status) ? (
               <div className="flex min-h-[420px] flex-col items-center justify-center px-4 text-center">
                 <p role="alert" className="font-semibold text-red-700">{job.errorMessage || '한주만화 생성에 실패했어요.'}</p>
-                <p className="mt-2 text-sm text-ink-soft">완성된 4컷 이미지는 표시하지 않았어요. 테마와 장면을 확인한 뒤 다시 시도해 주세요.</p>
+                <p className="mt-2 text-sm text-ink-soft">완성된 4컷 이미지는 아직 표시되지 않아요.</p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button type="button" onClick={() => generate()} disabled={generating || !themeId} className="rounded-full bg-brown px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-45">4컷 모두 다시 생성</button>
                   <button type="button" onClick={() => { setStep('setup'); setError(''); }} disabled={generating} className="rounded-full border border-line bg-white px-5 py-2.5 text-sm">장면과 테마 확인</button>
@@ -448,7 +474,6 @@ const weekCounts = useMemo(() => {
               <h3 className="font-semibold text-brown">이번 주 이야기</h3>
               <p className="mt-1 text-sm leading-relaxed">{analysis?.summary}</p>
             </section>
-            {job?.finalWarning && <p className="mt-3 text-sm text-amber-800">{job.finalWarning}</p>}
             {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => { setThemeId(null); setError(''); setStep('setup'); }} disabled={generating || saving || !analysis} className="rounded-full border border-line bg-white px-5 py-2.5 text-sm disabled:opacity-50">다시 그리기</button>

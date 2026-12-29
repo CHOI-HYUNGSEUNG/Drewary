@@ -159,6 +159,51 @@ html textarea {
 .img-loaded {
   animation: img-fade-in 0.35s ease-out;
 }
+
+/* 전체 화면 로딩 (components/LoadingScreen.jsx): 0.3초 안에 끝나면 보이지 않고, 넘으면 부드럽게 나타남 */
+.loading-appear {
+  animation: img-fade-in 0.35s ease-out 0.3s backwards;
+}
+
+.emotion-donut-container {
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+}
+
+/* 이달의 감정: 넓으면 도넛을 조금 키운다 */
+@container (min-width: 420px) {
+  .emotion-donut-chart {
+    width: 112px;
+    height: 112px;
+  }
+  .emotion-donut-face {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+/* 좁은 상자(휴대폰, 340px 미만): 도넛을 위 가운데로, 범례 두 칸을 아래에 → 글자가 잘리거나 상자 밖으로 나가지 않게 */
+@container (max-width: 339px) {
+  .emotion-donut-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0.75rem;
+  }
+  .emotion-donut-center {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .emotion-donut-side-left {
+    grid-row: 2;
+  }
+  .emotion-donut-side-right {
+    grid-row: 2;
+  }
+  .emotion-donut-summary {
+    white-space: normal;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .img-loading,
   .img-loaded {

@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { isLargeFont, toCssFontFamily } from '../../api/fontApi.js';
-import { ChevronLeftIcon, LockIcon } from '../icons.jsx';
+import { ChevronLeftIcon, ImageIcon, LockIcon } from '../icons.jsx';
 import { formatFullDate, fromDateKey, WEEKDAYS } from '../../utils/date.js';
+import { downloadImage } from '../../utils/downloadImage.js';
+import { requestImageRefresh } from '../../utils/imageRefresh.js';
 import FadeImage from '../FadeImage.jsx';
+import { useAlert } from '../AlertDialog.jsx';
 
 export const detailPillClass =
   'inline-flex h-11 items-center gap-2 rounded-full border border-line bg-card px-4 text-[15px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown sm:px-5 sm:text-[16px]';
@@ -11,14 +15,31 @@ export default function DiaryDetailContent({
   diary,
   backTo = '/',
   backLabel = '메인으로 돌아가기',
+  backState = null, // 돌아갈 화면에 넘길 state (친구 마이페이지의 "< 메인" 유지)
   headerActions = null,
   showPrivateStatus = true,
   showAiReview = true,
 }) {
+  const showAlert = useAlert();
+  const [savingImage, setSavingImage] = useState(false);
   const weekday = WEEKDAYS[fromDateKey(diary.date).getDay()];
   const isPrivate = diary.visibility === false;
   const fontFamily = diary.fontFamily ? toCssFontFamily(diary.fontFamily) : null;
   const largeFont = diary.fontFamily ? isLargeFont(diary.fontFamily) : false; // 나눔펜처럼 작게 보이는 글씨체는 크게
+
+  async function saveDiaryImage() {
+    if (!diary.imageUrl || savingImage) return;
+    setSavingImage(true);
+    try {
+      await downloadImage(diary.imageUrl, `drawry-${diary.date || diary.id}`);
+      showAlert({ title: '그림 저장 완료!', message: '그림 다운로드를 시작했어요. 기기의 다운로드 목록을 확인해 주세요.' });
+    } catch {
+      requestImageRefresh(); // 주소가 만료됐으면 새로 받아서, 다시 누르면 저장되게
+      showAlert({ title: '그림을 저장하지 못했어요', message: '그림을 불러올 수 없어요. 잠시 후 다시 시도해 주세요.' });
+    } finally {
+      setSavingImage(false);
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-[820px]">
@@ -26,6 +47,7 @@ export default function DiaryDetailContent({
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
             to={backTo}
+            state={backState}
             aria-label={backLabel}
             className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown"
           >
@@ -58,20 +80,9 @@ export default function DiaryDetailContent({
           )}
         </div>
 
-        <p
-          // 텍스트 일기는 그림 영역이 없어서, 공책 줄을 최소 8줄까지 그어 빈 곳을 채운다 (그림 일기는 기본 4줄)
-          style={{
-            ...(fontFamily ? { fontFamily } : {}),
-            ...(diary.hasImage === false ? { minHeight: 'calc(var(--line) * 8)' } : {}),
-          }}
-          className={`ruled-lines mt-6 whitespace-pre-wrap break-words font-serif text-dark sm:mt-8 ${largeFont ? 'text-[24px] sm:text-[27px]' : 'text-[17px] sm:text-[19px]'}`}
-        >
-          {diary.content}
-        </p>
-
-        {/* 텍스트 일기(그림 없음)는 그림 영역을 보여 주지 않는다 */}
+        {/* 순서: 제목 → 그림 → 일기글. 텍스트 일기(그림 없음)는 그림 영역 없이 제목 바로 아래에 일기글 */}
         {diary.hasImage !== false && (
-          <div className="mt-8 aspect-square overflow-hidden rounded-xl bg-slide">
+          <div className="mt-6 aspect-square sm:mt-8 overflow-hidden rounded-xl bg-slide">
             {diary.imageUrl ? (
               <FadeImage
                 src={diary.imageUrl}
@@ -86,6 +97,17 @@ export default function DiaryDetailContent({
             )}
           </div>
         )}
+
+        <p
+          // 텍스트 일기는 그림 영역이 없어서, 공책 줄을 최소 8줄까지 그어 빈 곳을 채운다 (그림 일기는 기본 4줄)
+          style={{
+            ...(fontFamily ? { fontFamily } : {}),
+            ...(diary.hasImage === false ? { minHeight: 'calc(var(--line) * 8)' } : {}),
+          }}
+          className={`ruled-lines whitespace-pre-wrap break-words font-serif text-dark ${diary.hasImage === false ? 'mt-6 sm:mt-8' : 'mt-8'} ${largeFont ? 'text-[24px] sm:text-[27px]' : 'text-[17px] sm:text-[19px]'}`}
+        >
+          {diary.content}
+        </p>
 
         {showAiReview && (
           <section
@@ -108,6 +130,16 @@ export default function DiaryDetailContent({
               </p>
             </div>
           </section>
+        )}
+
+        {/* 나의 일기에 저장된 그림이 있을 때만 다운로드 버튼을 표시한다. */}
+        {showAiReview && diary.hasImage !== false && diary.imageUrl && (
+          <div className="mt-4 flex justify-end">
+            <button type="button" onClick={saveDiaryImage} disabled={savingImage} className={`${detailPillClass} text-ink hover:border-ink-soft disabled:opacity-60`}>
+              <ImageIcon className="h-[18px] w-[18px]" />
+              {savingImage ? '저장 중…' : '그림 저장하기'}
+            </button>
+          </div>
         )}
       </article>
     </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { deleteWeeklyComic, listWeeklyComics, updateWeeklyComicVisibility } from '../../api/weeklyComicApi.js';
 import { useAlert, useConfirm } from '../AlertDialog.jsx';
+import { mergeImageUrls, useImageRefresh } from '../../utils/imageRefresh.js';
 import ComicGrid from './ComicGrid.jsx';
 import WeeklyComicCreateModal from './WeeklyComicCreateModal.jsx';
 
@@ -28,6 +29,12 @@ export default function WeeklyComicTab() {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  // 그림 주소가 만료되면 주소만 새로 받는다
+  useImageRefresh(async () => {
+    const fresh = await listWeeklyComics();
+    setComics((items) => mergeImageUrls(items, fresh));
+  });
 
   async function changeVisibility(comic, visibility) {
     try {
@@ -67,7 +74,13 @@ export default function WeeklyComicTab() {
       {loading ? <p className="flex min-h-[220px] items-center justify-center text-ink-soft">한주 만화를 불러오는 중…</p> : (
         <ComicGrid
           comics={comics}
-          emptyMessage="저장된 한주만화가 아직 없어요. 메인 화면에서 한주만화를 만들 수 있어요."
+          emptyMessage={
+            // 모바일(640px 미만)에서만 두 문장을 두 줄로 나눈다. PC에서는 한 줄
+            <>
+              저장된 한주만화가 아직 없어요. <br className="sm:hidden" />
+              메인 화면에서 한주만화를 만들 수 있어요.
+            </>
+          }
           onVisibilityChange={changeVisibility}
           onDelete={removeComic}
           onRegenerate={regenerate}

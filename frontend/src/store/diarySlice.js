@@ -27,6 +27,16 @@ export const fetchDiaries = createAsyncThunk(
   { condition: (_, { getState }) => getState().diary.status !== 'loading' },
 );
 
+/** 만료된 그림 주소만 새로 받기. 로딩 상태를 바꾸지 않아서 보던 화면(작성 중인 글 포함)이 그대로 유지된다 */
+export const refreshDiaryImages = createAsyncThunk(
+  'diary/refreshDiaryImages',
+  async (_, { getState }) => {
+    const before = Object.fromEntries(getState().diary.diaries.map((diary) => [diary.id, diary.imageUrl]));
+    return { before, items: await listMyDiaries() };
+  },
+  { condition: (_, { getState }) => getState().diary.status === 'succeeded' },
+);
+
 /**
  * 일기 저장. id가 있으면 수정(PATCH), 없으면 새로 저장(POST).
  * payload: { id?, date, title, content, visibility, imagePreviewId? }  (visibility: true 친구 공개 / false 비공개)
@@ -105,6 +115,14 @@ const diarySlice = createSlice({
         state.status = 'failed';
         state.error = action.payload ?? { message: action.error.message };
       })
+      .addCase(refreshDiaryImages.fulfilled, (state, action) => {
+        const { before, items } = action.payload;
+        const urls = new Map(items.map((item) => [item.id, item.imageUrl]));
+        state.diaries.forEach((diary) => {
+          // 받는 사이에 저장해서 그림이 바뀐 일기는 건드리지 않는다
+          if (urls.get(diary.id) && diary.imageUrl === before[diary.id]) diary.imageUrl = urls.get(diary.id);
+        });
+      })
       .addCase(saveDiary.fulfilled, (state, action) => {
         const diary = action.payload;
         const index = state.diaries.findIndex((item) => item.id === diary.id);
@@ -133,11 +151,6 @@ export default diarySlice.reducer;
 /** 한 날짜에 쓸 수 있는 일기 수 (날짜당 1개) */
 export const DIARIES_PER_DATE = 1;
 
-/** 그림 생성 토큰이 남아 있지 않을 때 보여 주는 안내 */
-export const IMAGE_QUOTA_ALERT = {
-  title: '오늘은 더 쓸 수 없어요',
-  message: '오늘의 그림 생성 토큰을 모두 사용했어요. 내일 다시 써 주세요.',
-};
 
 /** 날짜별 일기 묶음 { 'YYYY-MM-DD': [diary, ...] } */
 export function groupDiariesByDate(diaries) {

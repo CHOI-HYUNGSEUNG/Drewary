@@ -17,6 +17,9 @@
 
       * { box-sizing: border-box; }
       body { margin: 0; line-height: 1.7; }
+      .return-bar { position: sticky; top: 0; z-index: 2; padding: 10px max(16px, calc((100% - 880px) / 2)); border-bottom: 1px solid #e5ddd4; background: rgb(247 243 237 / 94%); backdrop-filter: blur(10px); }
+      .return-link { display: inline-flex; min-height: 42px; align-items: center; gap: 8px; border-radius: 10px; padding: 0 12px; color: #5b4435; font-weight: 700; text-decoration: none; }
+      .return-link:hover, .return-link:focus-visible { background: #eee9e1; }
       a { color: #815d45; text-underline-offset: 3px; }
       code, pre { font-family: ui-monospace, Consolas, monospace; }
       code { overflow-wrap: anywhere; }
@@ -26,9 +29,6 @@
       h1 { margin: 0; font-size: clamp(28px, 5vw, 42px); }
       h2 { margin: 0; font-size: 22px; }
       .intro { max-width: 680px; margin: 14px 0 28px; color: #6c625b; }
-      .return-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 28px; }
-      .return-links a { display: inline-flex; align-items: center; min-height: 42px; padding: 8px 16px; border: 1px solid #d8c9b9; border-radius: 999px; background: #fffdfa; font-weight: 700; text-decoration: none; }
-      .return-links a:hover { background: #eee9e1; }
       .notice { margin: 24px 0 32px; padding: 16px 18px; border: 1px solid #e4d7c8; border-radius: 14px; background: #fffaf4; }
       .notice strong { display: block; margin-bottom: 3px; }
       .steps { display: grid; gap: 18px; }
@@ -57,6 +57,9 @@
     </style>
   </head>
   <body>
+    <nav class="return-bar" aria-label="Drewary로 돌아가기">
+      <a class="return-link" id="return-to-drewary" href="/onboarding">← Drewary로 돌아가기</a>
+    </nav>
     <main class="page">
       <p class="eyebrow">DREWARY · DEVELOPER SETUP</p>
       <h1>내 Cloudflare 키 연결하기</h1>
@@ -64,10 +67,6 @@
         Cloudflare 계정의 Account ID와 Workers AI API Token을 준비한 뒤 Drewary 온보딩 화면이나 계정 설정에서 등록하세요.
         등록한 키는 내 그림 생성 요청에 사용됩니다.
       </p>
-      <nav class="return-links" aria-label="Drewary로 돌아가기">
-        <a href="/onboarding">온보딩으로 돌아가기</a>
-        <a href="/mypage/settings">마이페이지 계정 설정으로 돌아가기</a>
-      </nav>
 
       <aside class="notice">
         <strong>API Token은 비밀번호처럼 다뤄 주세요.</strong>
@@ -135,10 +134,12 @@
           <li><a href="https://developers.cloudflare.com/workers-ai/api-reference/" target="_blank" rel="noreferrer">Workers AI REST API</a></li>
         </ul>
       </nav>
-      <nav class="return-links" aria-label="키 등록 화면으로 돌아가기">
-        <a href="/onboarding">온보딩에서 키 등록하기</a>
-        <a href="/mypage/settings">계정 설정에서 키 등록하기</a>
-      </nav>
     </main>
+    <script>
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+        document.getElementById('return-to-drewary').href = returnTo;
+      }
+    </script>
   </body>
 </html>

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { listDiaryCalendar } from '../../api/diaryApi.js';
 import { listFriendDiaries } from '../../api/friendApi.js';
 import { useCurrentPath } from '../../hooks/useReturnTo.js';
@@ -20,6 +20,7 @@ import { useAlert } from '../AlertDialog.jsx';
 import EmotionStatsBar from './EmotionStatsBar.jsx';
 import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, PencilIcon, PlusIcon, TextLinesIcon } from '../icons.jsx';
 import FadeImage from '../FadeImage.jsx';
+import { mergeImageUrls, useImageRefresh } from '../../utils/imageRefresh.js';
 
 /**
  * 달력. 날짜 칸을 누르면
@@ -52,6 +53,8 @@ export default function DiaryCalendar({
   const fill = size === 'main'; // 메인: xl에서 부모 높이 채우기
   const readOnly = Boolean(friendId);
   const navigate = useNavigate();
+  // 친구 마이페이지를 연 곳. 친구 일기를 보고 돌아와도 "< 메인"과 친구 목록 팝업 다시 열기를 잊지 않게 넘김
+  const { from: friendFrom, backToFriendList } = useLocation().state ?? {};
   const currentPath = useCurrentPath(); // 상세 화면에서 "뒤로"를 누르면 이 화면(메인·마이페이지)으로 돌아옴
   const openDiaryDraft = useOpenDiaryDraft();
   const showAlert = useAlert();
@@ -63,14 +66,17 @@ export default function DiaryCalendar({
   const currentMonth = toMonthKey(today);
   const [viewMonth, setViewMonth] = useState(toMonthKey(readOnly ? today : selectedDate));
 
-  useEffect(() => {
-    let active = true;
+  const loadMonth = useCallback(() => {
     const [year, month] = viewMonth.split('-').map(Number);
     const dateFrom = `${viewMonth}-01`;
     const dateTo = `${viewMonth}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+    return readOnly ? listFriendDiaries(friendId, dateFrom, dateTo) : listDiaryCalendar(dateFrom, dateTo);
+  }, [viewMonth, readOnly, friendId]);
 
+  useEffect(() => {
+    let active = true;
     setCalendarDiaries([]);
-    (readOnly ? listFriendDiaries(friendId, dateFrom, dateTo) : listDiaryCalendar(dateFrom, dateTo))
+    loadMonth()
       .then((items) => {
         if (active) setCalendarDiaries(items);
       })
@@ -81,7 +87,13 @@ export default function DiaryCalendar({
     return () => {
       active = false;
     };
-  }, [viewMonth, readOnly, friendId]);
+  }, [loadMonth]);
+
+  // 그림 주소가 만료되면 주소만 새로 받는다
+  useImageRefresh(async () => {
+    const fresh = await loadMonth();
+    setCalendarDiaries((items) => mergeImageUrls(items, fresh));
+  });
 
   // 슬라이드를 넘겨 다른 달의 일기가 선택되면 달력도 그 달로 이동 (친구 달력은 제외)
   useEffect(() => {
@@ -101,7 +113,7 @@ export default function DiaryCalendar({
   function handleDayClick(key) {
     if (readOnly) {
       const friendDiary = diariesByDate[key]?.[0];
-      if (friendDiary) navigate(`/friends/${friendId}/diaries/${friendDiary.id}`, { state: { from: currentPath } });
+      if (friendDiary) navigate(`/friends/${friendId}/diaries/${friendDiary.id}`, { state: { from: currentPath, friendFrom, backToFriendList } });
       return;
     }
     if (isFuture(key)) {
